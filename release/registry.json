@@ -9,10 +9,28 @@
       "commit_message": "v1 baseline production",
       "created_at": "2026-12-13T12:46:01+00:00",
       "langfuse_version": null
+    },
+    {
+      "version": 2,
+      "digest": "sha256:7b75892fe86d07b1",
+      "bundle_path": "release/bundles/v2.yaml",
+      "model": "logix-mini",
+      "commit_message": "v2: thêm luật P1/P2/P3, luật escalate, định nghĩa category và ví dụ vào prompt để sửa priority (55%) và escalate (70%) yếu ở v1",
+      "created_at": "2026-12-13T12:48:05+00:00",
+      "langfuse_version": null
+    },
+    {
+      "version": 3,
+      "digest": "sha256:f8bb74ddffff63f1",
+      "bundle_path": "release/bundles/v3-hotfix.yaml",
+      "model": "logix-mini",
+      "commit_message": "Câu trả lời tự nhiên, bớt máy móc cho đội CSKH",
+      "created_at": "2026-12-13T12:48:30+00:00",
+      "langfuse_version": null
     }
   ],
   "labels": {
-    "production": 1
+    "production": 2
   },
   "label_history": [
     {
@@ -21,6 +39,27 @@
       "to": 1,
       "at": "2026-12-13T12:46:01+00:00",
       "reason": "bootstrap"
+    },
+    {
+      "label": "production",
+      "from": 1,
+      "to": 2,
+      "at": "2026-12-13T12:48:05+00:00",
+      "reason": "rel-f69e791734: gate PASS"
+    },
+    {
+      "label": "production",
+      "from": 2,
+      "to": 3,
+      "at": "2026-12-13T12:48:30+00:00",
+      "reason": "rel-5457720a60: override emergency-promotion-v1 (INC-2612): Sales yêu cầu lên hotfix tone CSKH ngay trong tối; chấp nhận rủi ro, theo dõi production và rollback nếu score tụt"
+    },
+    {
+      "label": "production",
+      "from": 3,
+      "to": 2,
+      "at": "2026-12-13T12:48:36+00:00",
+      "reason": "rollback: Production v3 tụt score 90.0% -> 78.3% (priority 90% -> 70%) sau override; quay về v2 đã qua gate (INC-2612)"
     }
   ]
 }

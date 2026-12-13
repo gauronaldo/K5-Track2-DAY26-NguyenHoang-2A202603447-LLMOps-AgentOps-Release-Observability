@@ -1,0 +1,6 @@
+$ python src/run.py eval --label production --dataset peak --out submission/reports/eval-v2-peak.json
+[trace] Chưa có key Langfuse trong .env -> chạy không gửi trace.
+v2.yaml [sha256:7b75892fe86d07b1] dataset ds-c50267f6ad
+  n=20 (chấm 20, coverage 100.0%) | score 78.3% [cat 70.0%, pri 80.0%, esc 85.0%] | json_valid 90.0% | tool_err 0.0% | p95 1209 ms | cost/item $0.000115
+  report: submission\reports\eval-v2-peak.json
+  (không gửi trace lên Langfuse)

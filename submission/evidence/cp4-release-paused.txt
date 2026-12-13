@@ -1,0 +1,11 @@
+$ python src/run.py release --candidate release/bundles/v2.yaml --judge-timeout 0.3
+[trace] Chưa có key Langfuse trong .env -> chạy không gửi trace.
+baseline : n=20 (chấm 14, coverage 70.0%) | score 76.2% [cat 100.0%, pri 57.1%, esc 71.4%] | json_valid 95.0% | tool_err 0.0% | p95 1062 ms | cost/item $0.000064
+candidate: n=20 (chấm 14, coverage 70.0%) | score 92.9% [cat 100.0%, pri 92.9%, esc 85.7%] | json_valid 95.0% | tool_err 0.0% | p95 1195 ms | cost/item $0.000114
+
+GATE (gate-v1): INCONCLUSIVE
+  - Chưa đủ bằng chứng -> baseline: judge_coverage=0.7 < min_judge_coverage=0.9
+  - Chưa đủ bằng chứng -> candidate: judge_coverage=0.7 < min_judge_coverage=0.9
+
+=> PAUSED | release rel-18f8725e2c | candidate v2 | production hiện tại: v1
+   evidence: {'baseline': 'submission/reports/rel-18f8725e2c-baseline.json', 'candidate': 'submission/reports/rel-18f8725e2c-candidate.json', 'gate': 'submission/reports/rel-18f8725e2c-gate.json'}
