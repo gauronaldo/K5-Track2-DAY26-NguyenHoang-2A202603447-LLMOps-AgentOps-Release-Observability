@@ -1,0 +1,14 @@
+$ python src/run.py ci --candidate release/bundles/v3-hotfix.yaml
+baseline  v2 sha256:7b75892fe86d07b1
+  n=20 (chấm 20, coverage 100.0%) | score 90.0% [cat 95.0%, pri 90.0%, esc 85.0%] | json_valid 95.0% | tool_err 0.0% | p95 1195 ms | cost/item $0.000114
+candidate v3-hotfix.yaml sha256:f8bb74ddffff63f1
+  n=20 (chấm 20, coverage 100.0%) | score 78.3% [cat 90.0%, pri 70.0%, esc 75.0%] | json_valid 95.0% | tool_err 0.0% | p95 1195 ms | cost/item $0.000114
+
+GATE (gate-v1): FAIL
+  [OK ] json_valid_rate          0.9500 >= 0.95
+  [OK ] tool_error_rate          0.0000 <= 0.05
+  [X  ] score_drop               0.1167 <= 0.02
+  [OK ] p95_latency_ratio        1.0000 <= 1.3
+  [OK ] cost_ratio               1.0000 <= 2.0
+  - score_drop = 0.11666700000000008 không đạt (<= 0.02)
+exit code: 1

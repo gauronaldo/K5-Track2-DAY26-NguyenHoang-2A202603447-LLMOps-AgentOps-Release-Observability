@@ -1,0 +1,4 @@
+# 2026-12-13T12:48:36Z
+$ python src/run.py rollback --to-version 2 --reason "..." --ticket INC-2612
+Đã rollback: production -> v2 (release rel-a64ff0a1c4)
+# thời gian chạy lệnh: 239 ms

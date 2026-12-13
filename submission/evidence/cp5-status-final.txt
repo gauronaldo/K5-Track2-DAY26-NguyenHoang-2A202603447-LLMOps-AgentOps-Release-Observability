@@ -1,0 +1,11 @@
+production -> v2 sha256:7b75892fe86d07b1 (release/bundles/v2.yaml)
+  v1 sha256:417e8368e80dc27a logix-mini release/bundles/v1.yaml | v1 baseline production
+  v2 sha256:7b75892fe86d07b1 logix-mini release/bundles/v2.yaml | v2: thêm luật P1/P2/P3, luật escalate, định nghĩa category và ví dụ vào prompt để sửa priority (55%) và escalate (70%) yếu ở v1 <- production
+  v3 sha256:f8bb74ddffff63f1 logix-mini release/bundles/v3-hotfix.yaml | Câu trả lời tự nhiên, bớt máy móc cho đội CSKH
+
+Audit gần nhất:
+  2026-12-13T12:48:05+00:00 rel-18f8725e2c INCONCLUSIVE paused             v2 -> production v1
+  2026-12-13T12:48:05+00:00 rel-f69e791734 PASS         promoted           v2 -> production v2
+  2026-12-13T12:48:30+00:00 rel-f6b4c2a937 FAIL         blocked            v3 -> production v2
+  2026-12-13T12:48:30+00:00 rel-5457720a60 FAIL         override-promoted  v3 -> production v3
+  2026-12-13T12:48:36+00:00 rel-a64ff0a1c4 ROLLBACK     rolled-back        v2 -> production v2

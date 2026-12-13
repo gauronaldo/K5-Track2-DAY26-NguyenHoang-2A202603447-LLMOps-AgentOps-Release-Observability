@@ -1,0 +1,7 @@
+# 2026-12-13T12:48:30Z
+$ python src/run.py eval --label production
+[trace] Chưa có key Langfuse trong .env -> chạy không gửi trace.
+v3-hotfix.yaml [sha256:f8bb74ddffff63f1] dataset ds-ebc26f303a
+  n=20 (chấm 20, coverage 100.0%) | score 78.3% [cat 90.0%, pri 70.0%, esc 75.0%] | json_valid 95.0% | tool_err 0.0% | p95 1195 ms | cost/item $0.000114
+  report: C:\Users\ADMIN\Documents\K5-Track2-DAY26-NguyenHoang-2A202603447-LLMOps-AgentOps-Release-Observability\submission\reports\eval-v3-hotfix-f8bb74dd.json
+  (không gửi trace lên Langfuse)
