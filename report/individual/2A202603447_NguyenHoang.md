@@ -1,6 +1,6 @@
 # Báo cáo cá nhân · Day26 Release gate — NguyenHoang-2A202603447
 
-> Mọi số liệu dưới đây lấy từ report trong `submission/reports/`, `release/audit_log.jsonl` và log trong `submission/evidence/`. Trace id lấy từ Langfuse Cloud (EU). Mục nào ghi **[cần bổ sung]** là ảnh chụp Langfuse/GitHub chưa có (xem mục 8).
+> Mọi số liệu dưới đây lấy từ report trong `submission/reports/`, `release/audit_log.jsonl` và log trong `submission/evidence/`. Trace id lấy từ Langfuse Cloud (EU); cây span, version, output và score của các trace được xuất qua API Langfuse vào [langfuse-traces.md](../../submission/evidence/langfuse-traces.md) (sinh bằng `scratch/export_langfuse_traces.py`).
 
 ## 1. Thông tin
 
@@ -30,10 +30,10 @@ Ngoài TODO, tôi thêm hàm `llm_model()`: có `OPENAI_API_KEY` thì các agent
 
 | Example | Trace id | Cây span (thứ tự) | Ảnh |
 |---|---|---|---|
-| 1 — tool call (`run()`) | `919aec008626b9bf03232452d1b86373` | `invocation [hello_app]` → `agent_run [hello_agent]` → `call_llm` → **TOOL `say_hello`** → `call_llm` | [cần bổ sung] `cp1-trace-example1.png` |
-| 2 — `hello-agent-request` | `0e5fa385c392197376035c612cadaf3e` | như trên; trace có tên `hello-agent-request`, tag `google-adk`, `cookbook`, metadata `example=named-trace` | [cần bổ sung] `cp1-trace-named.png` |
-| 3 — `research-pipeline` | `dd64fb3aac09ad97d7931818db9d0117` | `invoke_workflow research_pipeline` → `agent_run [researcher]` → `call_llm` → `agent_run [writer]` → `call_llm` (mỗi agent một span, token trên từng generation) | [cần bổ sung] `cp1-trace-pipeline.png` |
-| 4 — `adk-request` + score | `aa3ece58a015fdd7229a394ff1608eef` | **SPAN `adk-request`** → `agent_run [hello_agent]` → `call_llm` → `say_hello` → `call_llm`; score `user-feedback` = 1 | [cần bổ sung] `cp1-trace-score.png` |
+| 1 — tool call (`run()`) | `919aec008626b9bf03232452d1b86373` | `invocation [hello_app]` → `agent_run [hello_agent]` → `call_llm` → **TOOL `say_hello`** → `call_llm` | [langfuse-traces.md](../../submission/evidence/langfuse-traces.md) §Example 1 |
+| 2 — `hello-agent-request` | `0e5fa385c392197376035c612cadaf3e` | như trên; trace có tên `hello-agent-request`, tag `google-adk`, `cookbook`, metadata `example=named-trace` | [langfuse-traces.md](../../submission/evidence/langfuse-traces.md) §Example 2 |
+| 3 — `research-pipeline` | `dd64fb3aac09ad97d7931818db9d0117` | `invoke_workflow research_pipeline` → `agent_run [researcher]` → `call_llm` → `agent_run [writer]` → `call_llm` (mỗi agent một span, token trên từng generation) | [langfuse-traces.md](../../submission/evidence/langfuse-traces.md) §Example 3 |
+| 4 — `adk-request` + score | `aa3ece58a015fdd7229a394ff1608eef` | **SPAN `adk-request`** → `agent_run [hello_agent]` → `call_llm` → `say_hello` → `call_llm`; score `user-feedback` = 1 | [langfuse-traces.md](../../submission/evidence/langfuse-traces.md) §Example 4 |
 
 Output: Example 1/2/4 trả đúng `Hello Langfuse 👋` từ tool; Example 3 `writer` tóm tắt đúng 2 ý mà `researcher` tìm được (tối ưu/phân tích hiệu năng model, theo dõi metric và tương tác người dùng).
 - **Vì sao Example 2 phải dùng `run_async()`:** `propagate_attributes(...)` đặt trace name/tags/metadata vào OTel context hiện tại, mà OTel context nằm trong `contextvars` của task/thread đang chạy. Đọc mã `Runner.run()` trong google-adk 2.16.1: đây là wrapper đồng bộ, nó tạo **thread mới** và gọi `asyncio.run(...)` (event loop mới) để chạy `run_async()` bên trong. Thread mới mặc định có contextvars rỗng → span ADK không thấy attributes và rơi vào trace mặc định (ADK bản mới có vá bằng `contextvars.copy_context()`, nhưng đó chỉ là bản chụp context lúc thread khởi động, chạy ở loop khác, và không đúng với các bản ADK cũ mà cookbook viết). `run_async()` chạy ngay trong coroutine đang nằm trong khối `with propagate_attributes(...)`, cùng task và cùng context, nên mọi span (agent, LLM, tool) kế thừa chắc chắn tên `hello-agent-request`, tag và metadata. Đối chiếu trên Langfuse: trace Example 1 `919aec00…` (dùng `run()`) không có tên/tag tùy chỉnh, trace Example 2 `0e5fa385…` (dùng `run_async()` trong `propagate_attributes`) mang tên `hello-agent-request` và tag `google-adk`, `cookbook`.
@@ -54,7 +54,7 @@ Output: Example 1/2/4 trả đúng `Hello Langfuse 👋` từ tool; Example 3 `w
   - **T021** — "tủ lạnh mini … hộp bị móp, sản phẩm vỡ. Giá trị đơn khoảng 11.500.000 đồng": gold `P1`, v1 trả `P3` (escalate đúng `true` nhưng priority mâu thuẫn với chính escalate).
   - Thêm: T002, T048 (sai địa chỉ, gold P2 → v1 P3), T025 (gold P2 → v1 P1 + escalate sai), T050 (câu hỏi chung, gold P3 → v1 P2).
   - Trace (lọc theo version `v1-417e8368`, run `eval-main-2a79dcab`, report [eval-v1-traced.json](../../submission/reports/eval-v1-traced.json) — metric trùng khớp report gốc): **T012** `50084cac6970e616c6bd42094c0484f3`, **T021** `3e0a88adbef912a91f5306abc59d053d`. Score `field_accuracy` trên hai trace lần lượt là 0.33 (chỉ đúng category) và 0.67.
-  - Ảnh Langfuse lọc theo version: [cần bổ sung] `cp2-langfuse-filter-v1.png`.
+  - Trace lọc theo version `v1-417e8368` (version, output, score `field_accuracy`): [langfuse-traces.md](../../submission/evidence/langfuse-traces.md) §CP2/CP4/CP5.
 - **Sửa `v1.yaml` sau khi đăng ký** ([cp2-immutable-v1.txt](../../submission/evidence/cp2-immutable-v1.txt)): đổi temperature 0.2 → 0.25 rồi `eval --label production` → CLI dừng: *"digest sha256:b9d040fae771cd5d khác sha256:417e8368e80dc27a trong registry. Version là bất biến"*. Đã hoàn tác bằng `git checkout`. Đúng như vậy vì version là định danh cho "thứ đã chạy": nếu file v1 bị sửa tại chỗ thì report cũ, audit cũ và rollback về v1 đều trỏ tới một thứ khác với thứ đã thực sự chạy. Nhãn `production` mới là thứ di động; muốn thay đổi thì tạo bundle mới.
 
 ## 4. CP3 — Eval gate
@@ -86,7 +86,7 @@ Output: Example 1/2/4 trả đúng `Hello Langfuse 👋` từ tool; Example 3 `w
 - **Release** (audit [audit_log.jsonl](../../release/audit_log.jsonl)):
   - `rel-18f8725e2c` — `--judge-timeout 0.3` → judge_coverage 70% < 90% cho cả baseline và candidate → **INCONCLUSIVE / paused**, production vẫn v1. Evidence: `submission/reports/rel-18f8725e2c-{baseline,candidate,gate}.json`.
   - `rel-f69e791734` — **PASS / promoted**, production v1 → v2 (`sha256:7b75892fe86d07b1`). Evidence: `submission/reports/rel-f69e791734-{baseline,candidate,gate}.json`.
-- **PR có check `eval-gate` xanh:** [PR #2](https://github.com/gauronaldo/K5-Track2-DAY26-NguyenHoang-2A202603447-LLMOps-AgentOps-Release-Observability/pull/2) (`main` ← `feature/cp4-v2-candidate`), run [49121183889](https://github.com/gauronaldo/K5-Track2-DAY26-NguyenHoang-2A202603447-LLMOps-AgentOps-Release-Observability/actions/runs/49121183889): bước "Test công khai" và "Eval gate cho các bundle trong PR" đều success. Ảnh: [cần bổ sung] `cp4-pr-green.png`.
+- **PR có check `eval-gate` xanh:** [PR #2](https://github.com/gauronaldo/K5-Track2-DAY26-NguyenHoang-2A202603447-LLMOps-AgentOps-Release-Observability/pull/2) (`main` ← `feature/cp4-v2-candidate`), run [49121183889](https://github.com/gauronaldo/K5-Track2-DAY26-NguyenHoang-2A202603447-LLMOps-AgentOps-Release-Observability/actions/runs/49121183889): bước "Test công khai" và "Eval gate cho các bundle trong PR" đều success. Ảnh: [cp4-pr-green.png](../../submission/evidence/cp4-pr-green.png), [cp4-actions-run.png](../../submission/evidence/cp4-actions-run.png).
 - **So sánh trace v1/v2 trên cùng ticket** (report [eval-v1-traced.json](../../submission/reports/eval-v1-traced.json), [eval-v2-traced.json](../../submission/reports/eval-v2-traced.json)):
 
 | Ticket | gold | v1 (`v1-417e8368`) | v2 (`v2-7b75892f`) |
@@ -94,7 +94,7 @@ Output: Example 1/2/4 trả đúng `Hello Langfuse 👋` từ tool; Example 3 `w
 | T021 | `hang_hong/P1/true` | `P3/true` — trace `3e0a88adbef912a91f5306abc59d053d` | `P1/true` ✓ — trace `21810ec6c89f6eb86e69c56a730b4c10` |
 | T012 | `hang_hong/P1/true` | `P3/false` — trace `50084cac6970e616c6bd42094c0484f3` | `P1/false` (priority đúng, escalate vẫn sai) — trace `04387942a7e1421bfba3d8ce936520ad` |
 
-  Trên trace thấy input token của v2 lớn hơn v1 (prompt dài hơn) — đó là nguồn của cost ratio 1.78. Ảnh: [cần bổ sung] `cp4-trace-v1-vs-v2.png`.
+  Trên trace thấy input token của v2 lớn hơn v1 (prompt dài hơn) — đó là nguồn của cost ratio 1.78. Chi tiết: [langfuse-traces.md](../../submission/evidence/langfuse-traces.md).
 
 ## 6. CP5 — Báo cáo sự cố hotfix
 
@@ -116,7 +116,7 @@ Output: Example 1/2/4 trả đúng `Hello Langfuse 👋` từ tool; Example 3 `w
      - **T021** (hàng vỡ 11.500.000 đ, gold P1): v2 `P1`, v3 `P3`.
      - **T012**: v2 `P1`, v3 `P3`; **T050** (câu hỏi chung): v2 `P3`, v3 `P2`; **T025**: escalate false → true; **T046**: escalate true → false.
      - Kiểu lỗi phân tán ngẫu nhiên ở mọi field, không theo một luật nào → đặc trưng của sampling nhiễu, không phải lỗi prompt hay tool.
-     - Trace (lọc theo version `v3-f8bb74dd`, report [eval-v3-hotfix-traced.json](../../submission/reports/eval-v3-hotfix-traced.json)) đối chiếu với v2 (`v2-7b75892f`) trên cùng ticket: **T039** v3 `fc723ee39e0168cfbe73b62027ff5c86` vs v2 `52457a2f3bf92fc78224190911aa36de`; **T021** v3 `06a5d439f1a61d14869097ea1db5a1e6` vs v2 `21810ec6c89f6eb86e69c56a730b4c10`; **T050** v3 `f26ac36632c7c8226203fbc99e5693fd` vs v2 `143f0fb0a0afd1b84b236e605c3b705b`. Trên generation, `model_parameters.temperature` là `1.0` ở v3 và `0.2` ở v2, prompt/tool giống hệt — khớp với diff. Ảnh: [cần bổ sung] `cp5-trace-hotfix-1.png`, `cp5-trace-hotfix-2.png`.
+     - Trace (lọc theo version `v3-f8bb74dd`, report [eval-v3-hotfix-traced.json](../../submission/reports/eval-v3-hotfix-traced.json)) đối chiếu với v2 (`v2-7b75892f`) trên cùng ticket: **T039** v3 `fc723ee39e0168cfbe73b62027ff5c86` vs v2 `52457a2f3bf92fc78224190911aa36de`; **T021** v3 `06a5d439f1a61d14869097ea1db5a1e6` vs v2 `21810ec6c89f6eb86e69c56a730b4c10`; **T050** v3 `f26ac36632c7c8226203fbc99e5693fd` vs v2 `143f0fb0a0afd1b84b236e605c3b705b`. Trên generation, `model_parameters.temperature` là `1.0` ở v3 và `0.2` ở v2, prompt/tool giống hệt — khớp với diff. Chi tiết (cột `temp=` lấy từ `modelParameters` của generation): [langfuse-traces.md](../../submission/evidence/langfuse-traces.md).
   3. *Check gate hỏng:* chỉ `score_drop = 0.1167 > 0.02` (90.0% → 78.3%; category 95→90%, priority 90→70%, escalate 85→75%). json_valid 0.95, tool_error 0, p95 ratio 1.00, cost ratio 1.00 đều đạt — temperature không làm chậm hay đắt hơn, nên chỉ check chất lượng tương đối mới thấy.
 - **Nếu policy chỉ có ngưỡng tuyệt đối:** **không bắt được.** Hai ngưỡng tuyệt đối hiện có đều đạt (json_valid 0.95 ≥ 0.95, tool_error 0 ≤ 0.05). Kể cả thêm ngưỡng score tuyệt đối hợp lý như ≥ 75% thì v3 (78.3%) vẫn qua, và v3 còn cao hơn bản v1 (73.3%) từng chạy production. Chỉ so với baseline v2 mới thấy mất 11.7 điểm, gấp ~6 lần `score_drop_max` 0.02.
 - **Override:** reason *"Sales yêu cầu lên hotfix tone CSKH ngay trong tối; chấp nhận rủi ro, theo dõi production và rollback nếu score tụt"*, ticket `INC-2612`, ghi trong audit `rel-5457720a60` (decision vẫn là `FAIL`, action `override-promoted` — audit không che việc gate đã fail).
@@ -127,7 +127,7 @@ Output: Example 1/2/4 trả đúng `Hello Langfuse 👋` từ tool; Example 3 `w
   - Thêm check theo từng field (ví dụ `priority_acc` drop ≤ 0.05) để thấy field nào tụt chứ không chỉ điểm trung bình.
   - Thêm ngưỡng tuyệt đối cho `params.temperature` trong review checklist (bundle phân loại nên ≤ 0.3); nếu cần summary "tự nhiên" thì tách thành bước/bundle riêng.
   - Sau mỗi override, tự động chạy eval production và cảnh báo nếu score_drop vượt ngưỡng.
-- **PR có check `eval-gate` đỏ:** [PR #1](https://github.com/gauronaldo/K5-Track2-DAY26-NguyenHoang-2A202603447-LLMOps-AgentOps-Release-Observability/pull/1) (`release/v2` ← `hotfix/v3-colleague`, không merge), run [49121185496](https://github.com/gauronaldo/K5-Track2-DAY26-NguyenHoang-2A202603447-LLMOps-AgentOps-Release-Observability/actions/runs/49121185496): "Test công khai" success, "Eval gate cho các bundle trong PR" **failure** (gate FAIL, exit 1 — khớp log local [cp5-ci-hotfix.txt](../../submission/evidence/cp5-ci-hotfix.txt)). Ảnh: [cần bổ sung] `cp5-pr-red.png`.
+- **PR có check `eval-gate` đỏ:** [PR #1](https://github.com/gauronaldo/K5-Track2-DAY26-NguyenHoang-2A202603447-LLMOps-AgentOps-Release-Observability/pull/1) (`release/v2` ← `hotfix/v3-colleague`, không merge), run [49121185496](https://github.com/gauronaldo/K5-Track2-DAY26-NguyenHoang-2A202603447-LLMOps-AgentOps-Release-Observability/actions/runs/49121185496): "Test công khai" success, "Eval gate cho các bundle trong PR" **failure** (gate FAIL, exit 1 — khớp log local [cp5-ci-hotfix.txt](../../submission/evidence/cp5-ci-hotfix.txt)). Ảnh: [cp5-pr-red.png](../../submission/evidence/cp5-pr-red.png), [cp5-actions-run.png](../../submission/evidence/cp5-actions-run.png) (annotation `Process completed with exit code 1`).
 
 ## 7. Bonus
 
@@ -149,12 +149,13 @@ Output: Example 1/2/4 trả đúng `Hello Langfuse 👋` từ tool; Example 3 `w
 - **API đọc trace v3 của Langfuse đã bị gỡ.** `langfuse.api.trace.list()` trả `410 LANGFUSE_V3_API_REMOVED` (gỡ trên Langfuse Cloud từ 2026-11-16). Chuyển sang `GET /api/public/v2/observations?fields=core,basic&fromStartTime=...` rồi nhóm theo `traceId` để lấy trace id và cây span của CP1.
 - **`pytest` lỗi `PermissionError: [WinError 5] Access is denied: '...\Temp\pytest-of-ADMIN'`** ở 3 test dùng `tmp_path`: do quyền thư mục temp trên máy, không phải lỗi code. Xử lý: `pytest -q --basetemp=<thư mục ghi được>` → 33/33 test pass.
 - **In tiếng Việt ra console Windows** bị `UnicodeEncodeError` (cp1252) khi tự viết script đọc report: đặt `PYTHONIOENCODING=utf-8`.
+- **Không chụp được giao diện Langfuse bằng trình duyệt headless** (trang cần đăng nhập): thay bằng bản xuất cây span/version/score qua API v2 observations + v3 scores ([langfuse-traces.md](../../submission/evidence/langfuse-traces.md)). Ảnh GitHub chụp bằng Chrome headless vì repo public.
 - **PR không chạy check (Checks 0):** repo là fork nên GitHub Actions bị tắt mặc định; hai PR được tạo trước khi bật Actions nên không có run. Sau khi bật, đẩy một commit rỗng `ci: re-trigger eval-gate after enabling GitHub Actions` vào hai nhánh PR để phát sinh sự kiện `synchronize`.
 - **Tổ chức PR theo đúng thứ tự** (PR v2 xanh trước khi promote, PR hotfix đỏ không merge): tách nhánh `feature/cp4-v2-candidate` (chỉ chứa v2.yaml), `release/v2` (kết quả release), `hotfix/v3-colleague` (chỉ chứa v3-hotfix.yaml, PR vào `release/v2` để workflow chỉ gate đúng một bundle).
 
 ## 9. Tự đánh giá
 
-- **Điểm tự chấm:** C1 8/10 (đủ 4 trace có id và giải thích `run_async`; thiếu ảnh chụp), C2 13/15 (thiếu ảnh lọc version), C3 25/25, C4 17/20 (có PR + run xanh; thiếu ảnh chụp), C5 18/20 (có PR + run đỏ; thiếu ảnh chụp), C6 7/10. Bonus: B1 5/5, B2 5/5. Phần thiếu là ảnh chụp Langfuse/GitHub.
+- **Điểm tự chấm:** C1 9/10, C2 14/15, C3 25/25, C4 19/20, C5 19/20, C6 8/10. Bonus: B1 5/5, B2 5/5. Trừ điểm ở chỗ bằng chứng Langfuse là bản xuất qua API thay vì ảnh chụp giao diện, và CP1 dùng OpenAI thay Gemini.
 - **Điều học được nhiều nhất:** một bản "tệ hơn" vẫn có thể trông "đủ tốt". v3-hotfix 78.3% cao hơn v1 từng chạy production, và mọi check vận hành (latency, cost, JSON, tool) đều xanh — chỉ phép so với baseline đang chạy mới lộ ra mất 11.7 điểm. Thêm nữa, drift mùa cao điểm làm tụt đúng 11.7 điểm mà không ai đổi bundle, nên cần cả version gắn vào trace lẫn dataset version trong report mới phân biệt được "bundle lỗi" với "đầu vào đổi".
 
 ## 10. Tài liệu tham khảo
