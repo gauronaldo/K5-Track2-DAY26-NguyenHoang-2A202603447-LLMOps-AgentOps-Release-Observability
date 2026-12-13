@@ -3,7 +3,7 @@
 Dựa trên Langfuse Cookbook "Observability for Google ADK":
 https://colab.research.google.com/github/langfuse/langfuse-docs/blob/main/cookbook/integration_google_adk.ipynb
 
-Chạy từ thư mục gốc repo (cần LANGFUSE_* và GOOGLE_API_KEY trong .env):
+Chạy từ thư mục gốc repo (cần LANGFUSE_* và OPENAI_API_KEY hoặc GOOGLE_API_KEY trong .env):
     python src/part1_adk_tracing.py
 
 Làm lần lượt TODO 2 -> TODO 7, chỉ sửa ở các dòng có dấu `<--`. TODO nào chưa làm, script dừng và báo tên TODO.
@@ -25,6 +25,19 @@ def todo_missing(todo: str) -> None:
     sys.exit(f"[{todo}] chưa hoàn thành — xem CHECKPOINTS.md (CP1).")
 
 
+def _has(key: str) -> bool:
+    return os.environ.get(key, "").strip() not in PLACEHOLDERS
+
+
+def llm_model():
+    """Chọn model cho các agent: OpenAI (qua LiteLLM) nếu có OPENAI_API_KEY, ngược lại Gemini."""
+    if _has("OPENAI_API_KEY"):
+        from google.adk.models.lite_llm import LiteLlm
+
+        return LiteLlm(model=f"openai/{os.environ.get('OPENAI_MODEL', 'gpt-4o-mini').strip()}")
+    return os.environ.get("GEMINI_MODEL", "gemini-3.5-flash")
+
+
 def say_hello() -> dict:
     # Có thể đổi nội dung lời chào để kiểm tra tool output trên Langfuse Trace
     return {"greeting": "Hello Langfuse 👋"}
@@ -40,7 +53,8 @@ async def run_part1_google_adk(langfuse) -> None:
     from openinference.instrumentation.google_adk import GoogleADKInstrumentor
 
     print("\n=== Part 1: Google ADK + Langfuse ===")
-    gemini_model = os.environ.get("GEMINI_MODEL", "gemini-3.5-flash")
+    gemini_model = llm_model()
+    print(f"LLM: {gemini_model if isinstance(gemini_model, str) else gemini_model.model}")
 
     # TODO 2 (Checkpoint 2): Kích hoạt OpenTelemetry instrumentation cho Google ADK
     # để tự động ghi nhận và gửi spans về Langfuse.
@@ -181,8 +195,10 @@ def main() -> None:
     for stream in (sys.stdout, sys.stderr):
         stream.reconfigure(encoding="utf-8", errors="replace")
     load_dotenv(REPO_ROOT / ".env")
-    missing = [k for k in ("LANGFUSE_PUBLIC_KEY", "LANGFUSE_SECRET_KEY", "LANGFUSE_BASE_URL", "GOOGLE_API_KEY")
+    missing = [k for k in ("LANGFUSE_PUBLIC_KEY", "LANGFUSE_SECRET_KEY", "LANGFUSE_BASE_URL")
                if os.environ.get(k, "").strip() in PLACEHOLDERS]
+    if not (_has("OPENAI_API_KEY") or _has("GOOGLE_API_KEY")):
+        missing.append("OPENAI_API_KEY hoặc GOOGLE_API_KEY")
     if missing:
         sys.exit(f"Thiếu biến môi trường: {', '.join(missing)} -> điền vào {REPO_ROOT / '.env'}")
 
