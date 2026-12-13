@@ -1,0 +1,4 @@
+$ python src/run.py eval --bundle release/bundles/v3-hotfix.yaml --out submission/reports/eval-v3-hotfix-traced.json
+v3-hotfix.yaml [sha256:f8bb74ddffff63f1] dataset ds-ebc26f303a
+  n=20 (chấm 20, coverage 100.0%) | score 78.3% [cat 90.0%, pri 70.0%, esc 75.0%] | json_valid 95.0% | tool_err 0.0% | p95 1195 ms | cost/item $0.000114
+  report: submission\reports\eval-v3-hotfix-traced.json

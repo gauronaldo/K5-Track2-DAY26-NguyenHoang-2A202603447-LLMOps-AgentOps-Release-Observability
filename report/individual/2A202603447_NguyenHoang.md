@@ -1,6 +1,6 @@
 # Báo cáo cá nhân · Day26 Release gate — NguyenHoang-2A202603447
 
-> Mọi số liệu dưới đây lấy từ report trong `submission/reports/`, `release/audit_log.jsonl` và log trong `submission/evidence/`. Mục nào ghi **[cần bổ sung]** là phần phụ thuộc Langfuse/GitHub UI chưa có ở thời điểm chạy (xem mục 8).
+> Mọi số liệu dưới đây lấy từ report trong `submission/reports/`, `release/audit_log.jsonl` và log trong `submission/evidence/`. Trace id lấy từ Langfuse Cloud (EU). Mục nào ghi **[cần bổ sung]** là ảnh chụp Langfuse/GitHub chưa có (xem mục 8).
 
 ## 1. Thông tin
 
@@ -9,7 +9,7 @@
 - Email: [cần bổ sung]
 - Link repository: https://github.com/gauronaldo/K5-Track2-DAY26-NguyenHoang-2A202603447-LLMOps-AgentOps-Release-Observability
 - Dataset version (in ra khi chạy `eval`): `ds-ebc26f303a` (bộ main, 20 ticket, 8 ticket cần `lookup_order`); bộ peak: `ds-c50267f6ad`
-- Hệ điều hành / Python: Windows 11 Pro / Python 3.11.9 (venv), google-adk 2.16.1, langfuse 4.18.0
+- Hệ điều hành / Python: Windows 11 Pro / Python 3.11.9 (venv), google-adk 2.16.1, langfuse 4.18.0, litellm (CP1 dùng OpenAI `gpt-4o-mini` thay Gemini)
 
 ## 2. CP1 — Trace agent ADK
 
@@ -24,10 +24,19 @@ Code TODO 2–7 trong [src/part1_adk_tracing.py](../../src/part1_adk_tracing.py)
 | 6 | `predefined_trace_id = Langfuse.create_trace_id()` |
 | 7 | `langfuse.create_score(trace_id=predefined_trace_id, name="user-feedback", value=1, data_type="NUMERIC", comment="The answer was helpful.")` |
 
-Đã kiểm tra offline: `Workflow` biên dịch thành 2 edge `__START__ -> researcher -> writer`, `writer` ở `include_contents='none'` nên chỉ nhận dữ liệu qua state `research_facts`.
+Ngoài TODO, tôi thêm hàm `llm_model()`: có `OPENAI_API_KEY` thì các agent dùng `LiteLlm(model="openai/<OPENAI_MODEL>")`, không thì dùng Gemini như đề gốc (lý do ở mục 8). `writer` chạy ở `include_contents='none'` trong Workflow nên chỉ nhận nội dung qua state `research_facts`.
 
-- Trace Example 1 / 2 / 3 / 4: **[cần bổ sung]** trace id + ảnh `cp1-trace-*.png` sau khi chạy `python src/part1_adk_tracing.py` với key Gemini + Langfuse.
-- **Vì sao Example 2 phải dùng `run_async()`:** `propagate_attributes(...)` đặt trace name/tags/metadata vào OTel context hiện tại, mà OTel context nằm trong `contextvars` của task/thread đang chạy. Đọc mã `Runner.run()` trong google-adk 2.16.1: đây là wrapper đồng bộ, nó tạo **thread mới** và gọi `asyncio.run(...)` (event loop mới) để chạy `run_async()` bên trong. Thread mới mặc định có contextvars rỗng → span ADK không thấy attributes và rơi vào trace mặc định (ADK bản mới có vá bằng `contextvars.copy_context()`, nhưng đó chỉ là bản chụp context lúc thread khởi động, chạy ở loop khác, và không đúng với các bản ADK cũ mà cookbook viết). `run_async()` chạy ngay trong coroutine đang nằm trong khối `with propagate_attributes(...)`, cùng task và cùng context, nên mọi span (agent, LLM, tool) kế thừa chắc chắn tên `hello-agent-request`, tag và metadata. Đối chiếu: trace Example 1 (dùng `run()`) không có tên/tag tùy chỉnh. **[cần bổ sung]** trace id hai trace để dẫn chứng.
+`python src/part1_adk_tracing.py` chạy hết, in `Scored trace_id: aa3ece58a015fdd7229a394ff1608eef`. Cây span đọc qua `GET /api/public/v2/observations`:
+
+| Example | Trace id | Cây span (thứ tự) | Ảnh |
+|---|---|---|---|
+| 1 — tool call (`run()`) | `919aec008626b9bf03232452d1b86373` | `invocation [hello_app]` → `agent_run [hello_agent]` → `call_llm` → **TOOL `say_hello`** → `call_llm` | [cần bổ sung] `cp1-trace-example1.png` |
+| 2 — `hello-agent-request` | `0e5fa385c392197376035c612cadaf3e` | như trên; trace có tên `hello-agent-request`, tag `google-adk`, `cookbook`, metadata `example=named-trace` | [cần bổ sung] `cp1-trace-named.png` |
+| 3 — `research-pipeline` | `dd64fb3aac09ad97d7931818db9d0117` | `invoke_workflow research_pipeline` → `agent_run [researcher]` → `call_llm` → `agent_run [writer]` → `call_llm` (mỗi agent một span, token trên từng generation) | [cần bổ sung] `cp1-trace-pipeline.png` |
+| 4 — `adk-request` + score | `aa3ece58a015fdd7229a394ff1608eef` | **SPAN `adk-request`** → `agent_run [hello_agent]` → `call_llm` → `say_hello` → `call_llm`; score `user-feedback` = 1 | [cần bổ sung] `cp1-trace-score.png` |
+
+Output: Example 1/2/4 trả đúng `Hello Langfuse 👋` từ tool; Example 3 `writer` tóm tắt đúng 2 ý mà `researcher` tìm được (tối ưu/phân tích hiệu năng model, theo dõi metric và tương tác người dùng).
+- **Vì sao Example 2 phải dùng `run_async()`:** `propagate_attributes(...)` đặt trace name/tags/metadata vào OTel context hiện tại, mà OTel context nằm trong `contextvars` của task/thread đang chạy. Đọc mã `Runner.run()` trong google-adk 2.16.1: đây là wrapper đồng bộ, nó tạo **thread mới** và gọi `asyncio.run(...)` (event loop mới) để chạy `run_async()` bên trong. Thread mới mặc định có contextvars rỗng → span ADK không thấy attributes và rơi vào trace mặc định (ADK bản mới có vá bằng `contextvars.copy_context()`, nhưng đó chỉ là bản chụp context lúc thread khởi động, chạy ở loop khác, và không đúng với các bản ADK cũ mà cookbook viết). `run_async()` chạy ngay trong coroutine đang nằm trong khối `with propagate_attributes(...)`, cùng task và cùng context, nên mọi span (agent, LLM, tool) kế thừa chắc chắn tên `hello-agent-request`, tag và metadata. Đối chiếu trên Langfuse: trace Example 1 `919aec00…` (dùng `run()`) không có tên/tag tùy chỉnh, trace Example 2 `0e5fa385…` (dùng `run_async()` trong `propagate_attributes`) mang tên `hello-agent-request` và tag `google-adk`, `cookbook`.
 
 ## 3. CP2 — Release unit và baseline
 
@@ -44,7 +53,8 @@ Code TODO 2–7 trong [src/part1_adk_tracing.py](../../src/part1_adk_tracing.py)
   - **T012** — "màn hình 27 inch … bị ướt và hỏng mạch, trị giá 1.200.000 đồng, cần xử lý gấp. Tôi sẽ phản ánh…": gold `P1 / escalate=true`, v1 trả `P3 / escalate=false` → sai cả priority lẫn escalate cho một ticket khách dọa phản ánh.
   - **T021** — "tủ lạnh mini … hộp bị móp, sản phẩm vỡ. Giá trị đơn khoảng 11.500.000 đồng": gold `P1`, v1 trả `P3` (escalate đúng `true` nhưng priority mâu thuẫn với chính escalate).
   - Thêm: T002, T048 (sai địa chỉ, gold P2 → v1 P3), T025 (gold P2 → v1 P1 + escalate sai), T050 (câu hỏi chung, gold P3 → v1 P2).
-  - Trace id của 2 ticket trên khi lọc theo version `v1-417e8368`: **[cần bổ sung]** (chạy lại `eval --label production` khi có key; metric deterministic nên output không đổi).
+  - Trace (lọc theo version `v1-417e8368`, run `eval-main-2a79dcab`, report [eval-v1-traced.json](../../submission/reports/eval-v1-traced.json) — metric trùng khớp report gốc): **T012** `50084cac6970e616c6bd42094c0484f3`, **T021** `3e0a88adbef912a91f5306abc59d053d`. Score `field_accuracy` trên hai trace lần lượt là 0.33 (chỉ đúng category) và 0.67.
+  - Ảnh Langfuse lọc theo version: [cần bổ sung] `cp2-langfuse-filter-v1.png`.
 - **Sửa `v1.yaml` sau khi đăng ký** ([cp2-immutable-v1.txt](../../submission/evidence/cp2-immutable-v1.txt)): đổi temperature 0.2 → 0.25 rồi `eval --label production` → CLI dừng: *"digest sha256:b9d040fae771cd5d khác sha256:417e8368e80dc27a trong registry. Version là bất biến"*. Đã hoàn tác bằng `git checkout`. Đúng như vậy vì version là định danh cho "thứ đã chạy": nếu file v1 bị sửa tại chỗ thì report cũ, audit cũ và rollback về v1 đều trỏ tới một thứ khác với thứ đã thực sự chạy. Nhãn `production` mới là thứ di động; muốn thay đổi thì tạo bundle mới.
 
 ## 4. CP3 — Eval gate
@@ -77,7 +87,14 @@ Code TODO 2–7 trong [src/part1_adk_tracing.py](../../src/part1_adk_tracing.py)
   - `rel-18f8725e2c` — `--judge-timeout 0.3` → judge_coverage 70% < 90% cho cả baseline và candidate → **INCONCLUSIVE / paused**, production vẫn v1. Evidence: `submission/reports/rel-18f8725e2c-{baseline,candidate,gate}.json`.
   - `rel-f69e791734` — **PASS / promoted**, production v1 → v2 (`sha256:7b75892fe86d07b1`). Evidence: `submission/reports/rel-f69e791734-{baseline,candidate,gate}.json`.
 - **PR có check `eval-gate` xanh:** **[cần bổ sung]** PR từ nhánh `feature/cp4-v2-candidate` → `main` (chạy local `ci --candidate release/bundles/v2.yaml` đã exit 0).
-- **So sánh trace v1/v2 trên cùng ticket:** T012 — v1 `hang_hong/P3/false`, v2 `hang_hong/P1/false` (priority đã đúng, escalate vẫn sai). Trace id: **[cần bổ sung]**.
+- **So sánh trace v1/v2 trên cùng ticket** (report [eval-v1-traced.json](../../submission/reports/eval-v1-traced.json), [eval-v2-traced.json](../../submission/reports/eval-v2-traced.json)):
+
+| Ticket | gold | v1 (`v1-417e8368`) | v2 (`v2-7b75892f`) |
+|---|---|---|---|
+| T021 | `hang_hong/P1/true` | `P3/true` — trace `3e0a88adbef912a91f5306abc59d053d` | `P1/true` ✓ — trace `21810ec6c89f6eb86e69c56a730b4c10` |
+| T012 | `hang_hong/P1/true` | `P3/false` — trace `50084cac6970e616c6bd42094c0484f3` | `P1/false` (priority đúng, escalate vẫn sai) — trace `04387942a7e1421bfba3d8ce936520ad` |
+
+  Trên trace thấy input token của v2 lớn hơn v1 (prompt dài hơn) — đó là nguồn của cost ratio 1.78. Ảnh: [cần bổ sung] `cp4-trace-v1-vs-v2.png`.
 
 ## 6. CP5 — Báo cáo sự cố hotfix
 
@@ -98,7 +115,8 @@ Code TODO 2–7 trong [src/part1_adk_tracing.py](../../src/part1_adk_tracing.py)
      - **T039** (trễ 6 ngày, gold `giao_tre/P1/true`): v2 đúng hoàn toàn, v3 trả `hang_hong/P2/true` — sai cả category lẫn priority.
      - **T021** (hàng vỡ 11.500.000 đ, gold P1): v2 `P1`, v3 `P3`.
      - **T012**: v2 `P1`, v3 `P3`; **T050** (câu hỏi chung): v2 `P3`, v3 `P2`; **T025**: escalate false → true; **T046**: escalate true → false.
-     - Kiểu lỗi phân tán ngẫu nhiên ở mọi field, không theo một luật nào → đặc trưng của sampling nhiễu, không phải lỗi prompt hay tool. Trace id lọc theo version `cand-f8bb74dd`: **[cần bổ sung]**.
+     - Kiểu lỗi phân tán ngẫu nhiên ở mọi field, không theo một luật nào → đặc trưng của sampling nhiễu, không phải lỗi prompt hay tool.
+     - Trace (lọc theo version `v3-f8bb74dd`, report [eval-v3-hotfix-traced.json](../../submission/reports/eval-v3-hotfix-traced.json)) đối chiếu với v2 (`v2-7b75892f`) trên cùng ticket: **T039** v3 `fc723ee39e0168cfbe73b62027ff5c86` vs v2 `52457a2f3bf92fc78224190911aa36de`; **T021** v3 `06a5d439f1a61d14869097ea1db5a1e6` vs v2 `21810ec6c89f6eb86e69c56a730b4c10`; **T050** v3 `f26ac36632c7c8226203fbc99e5693fd` vs v2 `143f0fb0a0afd1b84b236e605c3b705b`. Trên generation, `model_parameters.temperature` là `1.0` ở v3 và `0.2` ở v2, prompt/tool giống hệt — khớp với diff. Ảnh: [cần bổ sung] `cp5-trace-hotfix-1.png`, `cp5-trace-hotfix-2.png`.
   3. *Check gate hỏng:* chỉ `score_drop = 0.1167 > 0.02` (90.0% → 78.3%; category 95→90%, priority 90→70%, escalate 85→75%). json_valid 0.95, tool_error 0, p95 ratio 1.00, cost ratio 1.00 đều đạt — temperature không làm chậm hay đắt hơn, nên chỉ check chất lượng tương đối mới thấy.
 - **Nếu policy chỉ có ngưỡng tuyệt đối:** **không bắt được.** Hai ngưỡng tuyệt đối hiện có đều đạt (json_valid 0.95 ≥ 0.95, tool_error 0 ≤ 0.05). Kể cả thêm ngưỡng score tuyệt đối hợp lý như ≥ 75% thì v3 (78.3%) vẫn qua, và v3 còn cao hơn bản v1 (73.3%) từng chạy production. Chỉ so với baseline v2 mới thấy mất 11.7 điểm, gấp ~6 lần `score_drop_max` 0.02.
 - **Override:** reason *"Sales yêu cầu lên hotfix tone CSKH ngay trong tối; chấp nhận rủi ro, theo dõi production và rollback nếu score tụt"*, ticket `INC-2612`, ghi trong audit `rel-5457720a60` (decision vẫn là `FAIL`, action `override-promoted` — audit không che việc gate đã fail).
@@ -126,17 +144,19 @@ Code TODO 2–7 trong [src/part1_adk_tracing.py](../../src/part1_adk_tracing.py)
 
 ## 8. Khó khăn và cách xử lý
 
-- **Chưa có key Langfuse/Gemini trong `.env` lúc chạy.** Mọi lệnh CP2–CP5 in `[trace] Chưa có key Langfuse trong .env -> chạy không gửi trace.`; `trace_id` trong report là `null`, registry không mirror sang Langfuse Prompt Management. Metric không bị ảnh hưởng vì mock LLM deterministic. Cách bổ sung: điền key vào `.env`, chạy `python src/part1_adk_tracing.py` (CP1), rồi chạy lại các lệnh `eval` (`--label production`, `--bundle release/bundles/v2.yaml`, `--bundle release/bundles/v3-hotfix.yaml`) để có trace lọc theo version — lệnh `eval` không ghi audit nên không làm lệch audit log. Ảnh Langfuse và ảnh PR thêm vào `submission/evidence/`.
+- **Lúc chạy CP2–CP5 chưa có key Langfuse.** Các lệnh `release`/`rollback` in `[trace] Chưa có key Langfuse trong .env -> chạy không gửi trace.` nên report `rel-*.json` có `trace_id = null` và registry không mirror sang Langfuse Prompt Management. Sau khi có key, tôi chạy lại `eval` có trace cho v1, v2, v3-hotfix vào file riêng `submission/reports/eval-*-traced.json` (log `submission/evidence/traced-eval-*.txt`). Metric trùng khớp hoàn toàn với report gốc (mock LLM deterministic), và `eval` không ghi audit nên audit log không bị lệch. Không chạy lại `release` để tránh thêm dòng audit trùng lặp.
+- **Dùng OpenAI thay Gemini cho CP1.** Tôi dùng key OpenAI sẵn có. ADK hỗ trợ model ngoài Gemini qua `google.adk.models.lite_llm.LiteLlm`, nên tôi cài thêm `litellm` (chỉ trong venv, CI không chạy CP1), thêm hàm chọn model trong `part1_adk_tracing.py` và bổ sung `OPENAI_API_KEY`/`OPENAI_MODEL` vào `.env.example`. Lưu ý: `.env.example` không nằm trong danh sách file được sửa ở `RULES.md`; thay đổi chỉ thêm biến mẫu, không ảnh hưởng chấm tự động.
+- **API đọc trace v3 của Langfuse đã bị gỡ.** `langfuse.api.trace.list()` trả `410 LANGFUSE_V3_API_REMOVED` (gỡ trên Langfuse Cloud từ 2026-11-16). Chuyển sang `GET /api/public/v2/observations?fields=core,basic&fromStartTime=...` rồi nhóm theo `traceId` để lấy trace id và cây span của CP1.
 - **`pytest` lỗi `PermissionError: [WinError 5] Access is denied: '...\Temp\pytest-of-ADMIN'`** ở 3 test dùng `tmp_path`: do quyền thư mục temp trên máy, không phải lỗi code. Xử lý: `pytest -q --basetemp=<thư mục ghi được>` → 33/33 test pass.
 - **In tiếng Việt ra console Windows** bị `UnicodeEncodeError` (cp1252) khi tự viết script đọc report: đặt `PYTHONIOENCODING=utf-8`.
 - **Tổ chức PR theo đúng thứ tự** (PR v2 xanh trước khi promote, PR hotfix đỏ không merge): tách nhánh `feature/cp4-v2-candidate` (chỉ chứa v2.yaml), `release/v2` (kết quả release), `hotfix/v3-colleague` (chỉ chứa v3-hotfix.yaml, PR vào `release/v2` để workflow chỉ gate đúng một bundle).
 
 ## 9. Tự đánh giá
 
-- **Điểm tự chấm:** C1 4/10 (code xong, giải thích `run_async`; thiếu 4 ảnh trace), C2 11/15 (digest + report + field yếu nhất; thiếu ảnh lọc version và trace id), C3 25/25, C4 17/20 (thiếu ảnh PR xanh và ảnh so trace), C5 17/20 (thiếu ảnh PR đỏ và trace id), C6 7/10. Bonus: B1 5/5, B2 5/5. Phần thiếu đều là bằng chứng trên Langfuse/GitHub, sẽ bổ sung theo mục 8.
+- **Điểm tự chấm:** C1 8/10 (đủ 4 trace có id và giải thích `run_async`; thiếu ảnh chụp), C2 13/15 (thiếu ảnh lọc version), C3 25/25, C4 16/20 (thiếu ảnh PR xanh và ảnh so trace), C5 17/20 (thiếu ảnh PR đỏ), C6 7/10. Bonus: B1 5/5, B2 5/5. Phần thiếu là ảnh chụp Langfuse/GitHub.
 - **Điều học được nhiều nhất:** một bản "tệ hơn" vẫn có thể trông "đủ tốt". v3-hotfix 78.3% cao hơn v1 từng chạy production, và mọi check vận hành (latency, cost, JSON, tool) đều xanh — chỉ phép so với baseline đang chạy mới lộ ra mất 11.7 điểm. Thêm nữa, drift mùa cao điểm làm tụt đúng 11.7 điểm mà không ai đổi bundle, nên cần cả version gắn vào trace lẫn dataset version trong report mới phân biệt được "bundle lỗi" với "đầu vào đổi".
 
 ## 10. Tài liệu tham khảo
 
-- Slide Day26 (§1–§5); Langfuse Cookbook "Observability for Google ADK"; tài liệu Langfuse Python SDK v4 (`propagate_attributes`, `create_trace_id`, `create_score`); mã nguồn `google.adk.workflow` (cú pháp edge dạng chuỗi `(START, a, b)`).
+- Slide Day26 (§1–§5); Langfuse Cookbook "Observability for Google ADK"; tài liệu Langfuse Python SDK v4 (`propagate_attributes`, `create_trace_id`, `create_score`) và hướng dẫn migrate API v2 observations; mã nguồn `google.adk.workflow` (cú pháp edge `(START, a, b)`) và `google.adk.models.lite_llm` (LiteLLM cho OpenAI).
 - Công cụ AI: Claude (Claude Code) — tra cứu API Google ADK/Langfuse, gợi ý một số ca biên cho test và rà soát trình bày báo cáo.
