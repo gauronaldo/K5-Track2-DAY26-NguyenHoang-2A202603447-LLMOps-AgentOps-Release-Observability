@@ -1,0 +1,5 @@
+# Thử sửa temperature 0.2 -> 0.25 trong release/bundles/v1.yaml (đã đăng ký) rồi chạy:
+$ python src/run.py eval --label production --no-trace
+File release/bundles/v1.yaml đã bị sửa sau khi đăng ký: digest sha256:b9d040fae771cd5d khác sha256:417e8368e80dc27a trong registry. Version là bất biến — hoàn tác thay đổi và tạo bundle mới.
+exit code: 1
+# Sau đó hoàn tác bằng git checkout release/bundles/v1.yaml
