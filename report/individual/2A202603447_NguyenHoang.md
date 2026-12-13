@@ -86,7 +86,7 @@ Output: Example 1/2/4 trả đúng `Hello Langfuse 👋` từ tool; Example 3 `w
 - **Release** (audit [audit_log.jsonl](../../release/audit_log.jsonl)):
   - `rel-18f8725e2c` — `--judge-timeout 0.3` → judge_coverage 70% < 90% cho cả baseline và candidate → **INCONCLUSIVE / paused**, production vẫn v1. Evidence: `submission/reports/rel-18f8725e2c-{baseline,candidate,gate}.json`.
   - `rel-f69e791734` — **PASS / promoted**, production v1 → v2 (`sha256:7b75892fe86d07b1`). Evidence: `submission/reports/rel-f69e791734-{baseline,candidate,gate}.json`.
-- **PR có check `eval-gate` xanh:** **[cần bổ sung]** PR từ nhánh `feature/cp4-v2-candidate` → `main` (chạy local `ci --candidate release/bundles/v2.yaml` đã exit 0).
+- **PR có check `eval-gate` xanh:** [PR #2](https://github.com/gauronaldo/K5-Track2-DAY26-NguyenHoang-2A202603447-LLMOps-AgentOps-Release-Observability/pull/2) (`main` ← `feature/cp4-v2-candidate`), run [49121183889](https://github.com/gauronaldo/K5-Track2-DAY26-NguyenHoang-2A202603447-LLMOps-AgentOps-Release-Observability/actions/runs/49121183889): bước "Test công khai" và "Eval gate cho các bundle trong PR" đều success. Ảnh: [cần bổ sung] `cp4-pr-green.png`.
 - **So sánh trace v1/v2 trên cùng ticket** (report [eval-v1-traced.json](../../submission/reports/eval-v1-traced.json), [eval-v2-traced.json](../../submission/reports/eval-v2-traced.json)):
 
 | Ticket | gold | v1 (`v1-417e8368`) | v2 (`v2-7b75892f`) |
@@ -127,7 +127,7 @@ Output: Example 1/2/4 trả đúng `Hello Langfuse 👋` từ tool; Example 3 `w
   - Thêm check theo từng field (ví dụ `priority_acc` drop ≤ 0.05) để thấy field nào tụt chứ không chỉ điểm trung bình.
   - Thêm ngưỡng tuyệt đối cho `params.temperature` trong review checklist (bundle phân loại nên ≤ 0.3); nếu cần summary "tự nhiên" thì tách thành bước/bundle riêng.
   - Sau mỗi override, tự động chạy eval production và cảnh báo nếu score_drop vượt ngưỡng.
-- **PR có check `eval-gate` đỏ:** **[cần bổ sung]** PR từ nhánh `hotfix/v3-colleague` → `release/v2` (không merge). Chạy local `ci --candidate release/bundles/v3-hotfix.yaml` exit 1 ([cp5-ci-hotfix.txt](../../submission/evidence/cp5-ci-hotfix.txt)).
+- **PR có check `eval-gate` đỏ:** [PR #1](https://github.com/gauronaldo/K5-Track2-DAY26-NguyenHoang-2A202603447-LLMOps-AgentOps-Release-Observability/pull/1) (`release/v2` ← `hotfix/v3-colleague`, không merge), run [49121185496](https://github.com/gauronaldo/K5-Track2-DAY26-NguyenHoang-2A202603447-LLMOps-AgentOps-Release-Observability/actions/runs/49121185496): "Test công khai" success, "Eval gate cho các bundle trong PR" **failure** (gate FAIL, exit 1 — khớp log local [cp5-ci-hotfix.txt](../../submission/evidence/cp5-ci-hotfix.txt)). Ảnh: [cần bổ sung] `cp5-pr-red.png`.
 
 ## 7. Bonus
 
@@ -149,11 +149,12 @@ Output: Example 1/2/4 trả đúng `Hello Langfuse 👋` từ tool; Example 3 `w
 - **API đọc trace v3 của Langfuse đã bị gỡ.** `langfuse.api.trace.list()` trả `410 LANGFUSE_V3_API_REMOVED` (gỡ trên Langfuse Cloud từ 2026-11-16). Chuyển sang `GET /api/public/v2/observations?fields=core,basic&fromStartTime=...` rồi nhóm theo `traceId` để lấy trace id và cây span của CP1.
 - **`pytest` lỗi `PermissionError: [WinError 5] Access is denied: '...\Temp\pytest-of-ADMIN'`** ở 3 test dùng `tmp_path`: do quyền thư mục temp trên máy, không phải lỗi code. Xử lý: `pytest -q --basetemp=<thư mục ghi được>` → 33/33 test pass.
 - **In tiếng Việt ra console Windows** bị `UnicodeEncodeError` (cp1252) khi tự viết script đọc report: đặt `PYTHONIOENCODING=utf-8`.
+- **PR không chạy check (Checks 0):** repo là fork nên GitHub Actions bị tắt mặc định; hai PR được tạo trước khi bật Actions nên không có run. Sau khi bật, đẩy một commit rỗng `ci: re-trigger eval-gate after enabling GitHub Actions` vào hai nhánh PR để phát sinh sự kiện `synchronize`.
 - **Tổ chức PR theo đúng thứ tự** (PR v2 xanh trước khi promote, PR hotfix đỏ không merge): tách nhánh `feature/cp4-v2-candidate` (chỉ chứa v2.yaml), `release/v2` (kết quả release), `hotfix/v3-colleague` (chỉ chứa v3-hotfix.yaml, PR vào `release/v2` để workflow chỉ gate đúng một bundle).
 
 ## 9. Tự đánh giá
 
-- **Điểm tự chấm:** C1 8/10 (đủ 4 trace có id và giải thích `run_async`; thiếu ảnh chụp), C2 13/15 (thiếu ảnh lọc version), C3 25/25, C4 16/20 (thiếu ảnh PR xanh và ảnh so trace), C5 17/20 (thiếu ảnh PR đỏ), C6 7/10. Bonus: B1 5/5, B2 5/5. Phần thiếu là ảnh chụp Langfuse/GitHub.
+- **Điểm tự chấm:** C1 8/10 (đủ 4 trace có id và giải thích `run_async`; thiếu ảnh chụp), C2 13/15 (thiếu ảnh lọc version), C3 25/25, C4 17/20 (có PR + run xanh; thiếu ảnh chụp), C5 18/20 (có PR + run đỏ; thiếu ảnh chụp), C6 7/10. Bonus: B1 5/5, B2 5/5. Phần thiếu là ảnh chụp Langfuse/GitHub.
 - **Điều học được nhiều nhất:** một bản "tệ hơn" vẫn có thể trông "đủ tốt". v3-hotfix 78.3% cao hơn v1 từng chạy production, và mọi check vận hành (latency, cost, JSON, tool) đều xanh — chỉ phép so với baseline đang chạy mới lộ ra mất 11.7 điểm. Thêm nữa, drift mùa cao điểm làm tụt đúng 11.7 điểm mà không ai đổi bundle, nên cần cả version gắn vào trace lẫn dataset version trong report mới phân biệt được "bundle lỗi" với "đầu vào đổi".
 
 ## 10. Tài liệu tham khảo
