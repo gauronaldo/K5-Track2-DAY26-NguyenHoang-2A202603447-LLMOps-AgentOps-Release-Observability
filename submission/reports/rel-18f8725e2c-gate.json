@@ -1,0 +1,12 @@
+{
+  "release_id": "rel-18f8725e2c",
+  "baseline_run": "baseline-060ae72c",
+  "candidate_run": "candidate-a8ff02f7",
+  "decision": "INCONCLUSIVE",
+  "policy_version": "gate-v1",
+  "checks": [],
+  "reasons": [
+    "Chưa đủ bằng chứng -> baseline: judge_coverage=0.7 < min_judge_coverage=0.9",
+    "Chưa đủ bằng chứng -> candidate: judge_coverage=0.7 < min_judge_coverage=0.9"
+  ]
+}
