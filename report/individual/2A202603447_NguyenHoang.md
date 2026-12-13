@@ -6,7 +6,7 @@
 
 - Họ tên: Nguyễn Hoàng
 - MSSV (trùng `student.yaml`): `2A202603447`
-- Email: [cần bổ sung]
+- Email: 26ai.hoangn@vinuni.edu.vn
 - Link repository: https://github.com/gauronaldo/K5-Track2-DAY26-NguyenHoang-2A202603447-LLMOps-AgentOps-Release-Observability
 - Dataset version (in ra khi chạy `eval`): `ds-ebc26f303a` (bộ main, 20 ticket, 8 ticket cần `lookup_order`); bộ peak: `ds-c50267f6ad`
 - Hệ điều hành / Python: Windows 11 Pro / Python 3.11.9 (venv), google-adk 2.16.1, langfuse 4.18.0, litellm (CP1 dùng OpenAI `gpt-4o-mini` thay Gemini)
@@ -145,7 +145,7 @@ Output: Example 1/2/4 trả đúng `Hello Langfuse 👋` từ tool; Example 3 `w
 ## 8. Khó khăn và cách xử lý
 
 - **Lúc chạy CP2–CP5 chưa có key Langfuse.** Các lệnh `release`/`rollback` in `[trace] Chưa có key Langfuse trong .env -> chạy không gửi trace.` nên report `rel-*.json` có `trace_id = null` và registry không mirror sang Langfuse Prompt Management. Sau khi có key, tôi chạy lại `eval` có trace cho v1, v2, v3-hotfix vào file riêng `submission/reports/eval-*-traced.json` (log `submission/evidence/traced-eval-*.txt`). Metric trùng khớp hoàn toàn với report gốc (mock LLM deterministic), và `eval` không ghi audit nên audit log không bị lệch. Không chạy lại `release` để tránh thêm dòng audit trùng lặp.
-- **Dùng OpenAI thay Gemini cho CP1.** Tôi dùng key OpenAI sẵn có. ADK hỗ trợ model ngoài Gemini qua `google.adk.models.lite_llm.LiteLlm`, nên tôi cài thêm `litellm` (chỉ trong venv, CI không chạy CP1), thêm hàm chọn model trong `part1_adk_tracing.py` và bổ sung `OPENAI_API_KEY`/`OPENAI_MODEL` vào `.env.example`. Lưu ý: `.env.example` không nằm trong danh sách file được sửa ở `RULES.md`; thay đổi chỉ thêm biến mẫu, không ảnh hưởng chấm tự động.
+- **Dùng OpenAI thay Gemini cho CP1.** Tôi dùng key OpenAI sẵn có. ADK hỗ trợ model ngoài Gemini qua `google.adk.models.lite_llm.LiteLlm`, nên tôi cài thêm `litellm` (chỉ trong venv, CI không chạy CP1) và thêm hàm `llm_model()` trong `part1_adk_tracing.py`: có `OPENAI_API_KEY` thì dùng `openai/<OPENAI_MODEL>` (mặc định `gpt-4o-mini`), không thì dùng Gemini như đề gốc. Để giữ nguyên các file không được sửa, `.env.example` và `requirements.txt` không đổi; cấu hình cần thêm vào `.env` là `OPENAI_API_KEY=...` và `OPENAI_MODEL=gpt-4o-mini`, cùng lệnh `pip install litellm`.
 - **API đọc trace v3 của Langfuse đã bị gỡ.** `langfuse.api.trace.list()` trả `410 LANGFUSE_V3_API_REMOVED` (gỡ trên Langfuse Cloud từ 2026-11-16). Chuyển sang `GET /api/public/v2/observations?fields=core,basic&fromStartTime=...` rồi nhóm theo `traceId` để lấy trace id và cây span của CP1.
 - **`pytest` lỗi `PermissionError: [WinError 5] Access is denied: '...\Temp\pytest-of-ADMIN'`** ở 3 test dùng `tmp_path`: do quyền thư mục temp trên máy, không phải lỗi code. Xử lý: `pytest -q --basetemp=<thư mục ghi được>` → 33/33 test pass.
 - **In tiếng Việt ra console Windows** bị `UnicodeEncodeError` (cp1252) khi tự viết script đọc report: đặt `PYTHONIOENCODING=utf-8`.
