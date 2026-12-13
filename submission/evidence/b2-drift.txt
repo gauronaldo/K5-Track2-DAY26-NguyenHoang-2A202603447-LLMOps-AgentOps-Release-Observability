@@ -1,0 +1,8 @@
+$ python src/run.py drift
+category      của bạn   cao điểm
+  giao_tre       35.0%    57.5%
+  hang_hong      25.0%     5.0%
+  sai_dia_chi    25.0%    17.5%
+  hoan_tien       5.0%    10.0%
+  khac           10.0%    10.0%
+PSI = 0.4950 -> drift
